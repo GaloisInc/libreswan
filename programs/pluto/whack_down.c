@@ -29,8 +29,10 @@
 #include "pending.h"
 #include "visit_connection.h"
 #include "ikev2_delete.h"
+#ifdef USE_IKEv1
 #include "ikev1.h"			/* for established_isakmp_for_state() */
 #include "ikev1_delete.h"		/* for llog_n_maybe_send_v1_delete() */
+#endif
 
 /*
  * Must the IKE SA remain up?
@@ -151,6 +153,7 @@ static bool shared_phase1_connection(struct connection *c,
 	return true;
 }
 
+#ifdef USE_IKEv1
 static void delete_ikev1_child(struct connection *c, struct child_sa **child, where_t where)
 {
 	/*
@@ -250,6 +253,7 @@ static void down_ikev1_connection_state(struct connection *c,
 
 	bad_case(visit_kind);
 }
+#endif /* USE_IKEv1 */
 
 static void down_ikev2_connection_state(struct connection *c UNUSED,
 					struct ike_sa **ike,
@@ -362,9 +366,11 @@ static unsigned down_connection(struct connection *c, struct logger *logger)
 	whack_attach(c, logger);
 
 	switch (c->config->ike_version) {
+#ifdef USE_IKEv1
 	case IKEv1:
 		visit_connection_states(c, down_ikev1_connection_state, NULL, HERE);
 		break;
+#endif
 	case IKEv2:
 		visit_connection_states(c, down_ikev2_connection_state, NULL, HERE);
 		break;

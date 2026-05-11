@@ -30,9 +30,11 @@
 #include "state.h"
 #include "show.h"
 #include "log.h"
+#ifdef USE_IKEv1
 #include "ikev1.h"		/* for send_v1_delete() */
+#include "ikev1_delete.h"	/* for llog_n_maybe_send_v1_delete() */
+#endif
 #include "ikev2_delete.h"	/* for record_n_send_n_log_v2_delete() */
-#include "ikev1_delete.h"	/* for record_n_send_n_log_v2_delete() */
 
 void whack_deletestate(const struct whack_message *wm, struct show *s)
 {
@@ -63,28 +65,37 @@ void whack_deletestate(const struct whack_message *wm, struct show *s)
 	if (IS_PARENT_SA_ESTABLISHED(st)) {
 		struct ike_sa *ike = pexpect_parent_sa(st);
 		switch (ike->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 			llog_n_maybe_send_v1_delete(ike, &ike->sa, HERE);
 			connection_teardown_ike(&ike, REASON_DELETED, HERE);
 			break;
+#endif
 		case IKEv2:
 			submit_v2_delete_exchange(ike, NULL);
 			break;
+		default:
+			bad_case(ike->sa.st_ike_version);
 		}
 	} else if (IS_PARENT_SA(st)) {
 		/* not established */
 		struct ike_sa *ike = pexpect_parent_sa(st);
 		switch (ike->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 			llog_n_maybe_send_v1_delete(NULL, &ike->sa, HERE);
 			break;
+#endif
 		case IKEv2:
 			break;
+		default:
+			bad_case(ike->sa.st_ike_version);
 		}
 		connection_teardown_ike(&ike, REASON_DELETED, HERE);
 	} else {
 		struct child_sa *child = pexpect_child_sa(st);
 		switch (child->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 		{
 			struct ike_sa *isakmp =
@@ -94,6 +105,7 @@ void whack_deletestate(const struct whack_message *wm, struct show *s)
 			st = NULL;
 			break;
 		}
+#endif
 		case IKEv2:
 		{
 			struct ike_sa *ike = ike_sa(&child->sa, HERE);
@@ -104,6 +116,8 @@ void whack_deletestate(const struct whack_message *wm, struct show *s)
 			}
 			break;
 		}
+		default:
+			bad_case(child->sa.st_ike_version);
 		}
 	}
 

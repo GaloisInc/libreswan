@@ -28,7 +28,9 @@
 #include "defs.h"
 #include "connections.h"
 #include "state.h"
+#ifdef USE_IKEv1
 #include "ikev1.h"		/* for send_v1_delete() et.al. */
+#endif
 #include "log.h"
 #include "show.h"
 
@@ -43,6 +45,8 @@ void whack_deleteuser(const struct whack_message *m, struct show *s)
 	llog(LOG_STREAM/*not-whack*/, show_logger(s),
 	     "received whack to delete connection by user %s", m->name);
 
+	unsigned nr = 0;
+#ifdef USE_IKEv1
 	struct state_filter sf = {
 		/* only support deleting ikev1 with XAUTH username */
 		.ike_version = IKEv1,
@@ -52,10 +56,9 @@ void whack_deleteuser(const struct whack_message *m, struct show *s)
 			.where = HERE,
 		},
 	};
-	unsigned nr = 0;
 	while (next_state(&sf)) {
 
-		if (!IS_ISAKMP_SA(sf.st)) {
+		if (!IS_V1_ISAKMP_SA(sf.st)) {
 			continue;
 		}
 
@@ -67,6 +70,7 @@ void whack_deleteuser(const struct whack_message *m, struct show *s)
 		send_n_log_delete_ike_family_now(&ike, show_logger(s), HERE);
 		nr++;
 	}
+#endif
 
 	if (nr == 0) {
 		llog(RC_LOG, show_logger(s),

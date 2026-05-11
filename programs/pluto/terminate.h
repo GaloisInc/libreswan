@@ -62,6 +62,8 @@ void terminate_and_delete_connections(struct connection *,
 
 void terminate_ike_family(struct ike_sa **ike, enum terminate_reason reason, where_t where);
 
+#ifdef USE_IKEv1
 void connection_delete_v1_state(struct state **st, where_t where);
+#endif
 
 #endif

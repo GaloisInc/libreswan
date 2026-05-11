@@ -312,6 +312,7 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 		break;
 #endif
 
+#ifdef USE_IKEv1
 	case EVENT_v1_EXPIRE:
 	{
 		struct connection *c = st->st_connection;
@@ -337,6 +338,7 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 		connection_delete_v1_state(&st, HERE);
 		break;
 	}
+#endif
 
 	case EVENT_v2_EXPIRE:
 	{
@@ -410,6 +412,7 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 		break;
 	}
 
+#ifdef USE_IKEv1
 	case EVENT_v1_DISCARD:
 		/*
 		 * The state failed to complete within a reasonable
@@ -427,7 +430,7 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 			     str_deltatime(event_delay, &dtb));
 		} else {
 			deltatime_buf dtb;
-			ldbg(st->logger, 
+			ldbg(st->logger,
 			     "deleting incomplete state after %s seconds",
 			     str_deltatime(event_delay, &dtb));
 		}
@@ -449,6 +452,7 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 		 */
 		connection_delete_v1_state(&st, HERE);
 		break;
+#endif
 
 	case EVENT_v2_DISCARD:
 		/*
@@ -556,11 +560,13 @@ static void dispatch_event(struct state *st, enum event_type event_type,
 		break;
 
 
+#ifdef USE_IKEv1
 	case EVENT_v1_NAT_KEEPALIVE:
 		whack_attach(st, logger);
 		event_v1_nat_keepalive(st);
 		whack_detach(st, logger);
 		break;
+#endif
 	case EVENT_v2_NAT_KEEPALIVE:
 		whack_attach(st, logger);
 		event_v2_nat_keepalive(pexpect_ike_sa(st));

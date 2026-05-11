@@ -80,6 +80,8 @@ static void delete_states_by_peer(struct show *s, const ip_address *peer)
 					case IKEv2:
 						ikev2_replace(st, /*background*/false);
 						break;
+					default:
+						bad_case(st->st_ike_version);
 					}
 				} else {
 					event_force(c->config->ike_info->replace_event, st);

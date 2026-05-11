@@ -1564,10 +1564,12 @@ struct ike_sa *find_viable_parent_for_connection(const struct connection *c)
 {
 	lset_t ok_states;
 	switch (c->config->ike_info->version) {
+#ifdef USE_IKEv1
 	case IKEv1:
 		ok_states = (V1_ISAKMP_SA_ESTABLISHED_STATES |
 			     V1_PHASE1_INITIATOR_STATES);
 		break;
+#endif
 	case IKEv2:
 		ok_states = (LELEM(STATE_V2_ESTABLISHED_IKE_SA) |
 			     IKEV2_ISAKMP_INITIATOR_STATES);
@@ -1728,7 +1730,9 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 
 	ldbg_sa((*ike), "parent is no longer vivable (but can send delete)");
 	(*ike)->sa.st_viable_parent = false;
+#ifdef USE_IKEv1
 	struct ike_sa *established_isakmp = NULL;
+#endif
 
 	/*
 	 * IKEv2 should send out the delete immediately, IKEv1 delays
@@ -1737,6 +1741,7 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 
 	if (IS_PARENT_SA_ESTABLISHED(&(*ike)->sa)) {
 		switch ((*ike)->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 			/*
 			 * Because IKEv1 needs the ISAKMP SA to delete
@@ -1748,6 +1753,7 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 			 */
 			established_isakmp = (*ike);
 			break;
+#endif
 		case IKEv2:
 			/*
 			 * Per above, we're in a panic, violating
@@ -1755,6 +1761,8 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 			 */
 			record_n_send_n_log_v2_delete((*ike), where);
 			break;
+		default:
+			bad_case((*ike)->sa.st_ike_version);
 		}
 	} else {
 		/* announce that delete is not being sent */
@@ -1773,6 +1781,7 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 		struct child_sa *child = pexpect_child_sa(cf.st);
 		whack_attach(&child->sa, logger); /* no detach, going down */
 		switch (child->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 			llog_sa_delete_n_send(established_isakmp, &child->sa);
 			if (established_isakmp != NULL) {
@@ -1780,17 +1789,22 @@ void send_n_log_delete_ike_family_now(struct ike_sa **ike,
 			}
 			connection_teardown_child(&child, REASON_DELETED, where);
 			break;
+#endif
 		case IKEv2:
 			/* nothing to say? */
 			connection_teardown_child(&child, REASON_DELETED, where);
 			break;
+		default:
+			bad_case(child->sa.st_ike_version);
 		}
 	}
 
+#ifdef USE_IKEv1
 	if (established_isakmp != NULL) {
 		llog_sa_delete_n_send(established_isakmp, &(*ike)->sa);
 		send_v1_delete(established_isakmp, &established_isakmp->sa, where);
 	}
+#endif
 
 	terminate_ike_family(ike, REASON_DELETED, where);
 }

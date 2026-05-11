@@ -400,6 +400,8 @@ void initiate(struct connection *c,
 								      detach_whack);
 			}
 			break;
+		default:
+			bad_enum(c->logger, &ike_version_names, c->config->ike_version);
 		}
 		if (ike == NULL) {
 			return;

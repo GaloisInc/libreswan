@@ -53,16 +53,21 @@
 #include "ike_alg.h"
 #include "kernel_alg.h"
 #include "plutoalg.h"
+#ifdef USE_IKEv1
 #include "ikev1_xauth.h"
+#endif
 #include "nat_traversal.h"
 #include "terminate.h"
 #include "visit_connection.h"		/* for whack_connection() */
+#ifdef USE_IKEv1
 #include "ikev1_delete.h"
+#endif
 #include "ikev2_delete.h"
 #include "pluto_stats.h"
 #include "revival.h"
 #include "connection_event.h"
 
+#ifdef USE_IKEv1
 static void terminate_v1_state(struct connection *c,
 			       struct ike_sa **ike,
 			       struct child_sa **child,
@@ -138,6 +143,7 @@ static void terminate_v1_state(struct connection *c,
 	}
 	bad_case(visit_kind);
 }
+#endif /* USE_IKEv1 */
 
 static void terminate_v2_states(struct connection *c,
 				struct ike_sa **ike,
@@ -243,15 +249,18 @@ static void terminate_connection_states(struct connection *c,
 	}
 	context->count++;
 	switch (c->config->ike_version) {
+#ifdef USE_IKEv1
 	case IKEv1:
 		terminate_v1_state(c, ike, child, visit_kind);
 		return;
+#endif
 	case IKEv2:
 		/* may need to delete IKE tree */
 		terminate_v2_states(c, ike, child, visit_kind);
 		return;
+	default:
+		bad_case(c->config->ike_version);
 	}
-	bad_case(c->config->ike_version);
 }
 
 void terminate_all_connection_states(struct connection *c, where_t where)
@@ -523,6 +532,7 @@ void terminate_and_delete_connections(struct connection *c,
 	bad_enum(c->logger, &connection_kind_names, c->local->kind);
 }
 
+#ifdef USE_IKEv1
 static void terminate_v1_child(struct ike_sa **ike, struct child_sa *child)
 {
 	/*
@@ -544,6 +554,7 @@ static void terminate_v1_child(struct ike_sa **ike, struct child_sa *child)
 		delete_child_sa(&child);
 	}
 }
+#endif /* USE_IKEv1 */
 
 static void terminate_v2_child(struct ike_sa **ike, struct child_sa *child,
 			       enum terminate_reason reason,
@@ -668,12 +679,16 @@ void terminate_ike_family(struct ike_sa **ike,
 		struct child_sa *child = pexpect_child_sa(cf.st);
 
 		switch (child->sa.st_ike_version) {
+#ifdef USE_IKEv1
 		case IKEv1:
 			terminate_v1_child(ike, child);
 			break;
+#endif
 		case IKEv2:
 			terminate_v2_child(ike, child, reason, where);
 			break;
+		default:
+			bad_case(child->sa.st_ike_version);
 		}
 	}
 
@@ -681,6 +696,7 @@ void terminate_ike_family(struct ike_sa **ike,
 	connection_teardown_ike(ike, reason, where);
 }
 
+#ifdef USE_IKEv1
 void connection_delete_v1_state(struct state **st, where_t where)
 {
 	PEXPECT((*st)->logger, (*st)->st_ike_version == IKEv1);
@@ -693,3 +709,4 @@ void connection_delete_v1_state(struct state **st, where_t where)
 	}
 	(*st) = NULL;
 }
+#endif
